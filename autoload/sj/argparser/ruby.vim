@@ -124,10 +124,54 @@ endfunction
 " =================
 
 function! sj#argparser#ruby#LocateFunction()
-  return sj#argparser#common#LocateRubylikeFunction(
+  let result = sj#argparser#common#LocateRubylikeFunction(
         \ '\k\+[?!]\=',
         \ ['rubyInterpolationDelimiter', 'rubyString']
         \ )
+
+  if result[1] >= 0
+    return result
+  endif
+
+  return sj#argparser#ruby#LocateCallShorthand()
+endfunction
+
+" Locates Ruby's .() call shorthand syntax, which is syntactic sugar for
+" .call(). In Ruby, any object that responds to `call` can be invoked with
+" this syntax:
+"
+"   my_proc.(arg1, arg2)    -> my_proc.call(arg1, arg2)
+"   MyClass.(arg1, arg2)    -> MyClass.call(arg1, arg2)
+"   lambda.(x, y)           -> lambda.call(x, y)
+"
+" The pattern matches:
+"
+"   - a keyword character (end of identifier)
+"   - a dot
+"   - an opening round bracket
+"   - optionally, some content (to avoid empty parens)
+"
+function! sj#argparser#ruby#LocateCallShorthand()
+  let start_col = col('.')
+  let skip = sj#SkipSyntax(['rubyInterpolationDelimiter', 'rubyString'])
+
+  let pattern = '\k\.\zs(\s*[^)]\='
+  let found = sj#SearchSkip(pattern, skip, 'bcW', line('.'))
+  if found <= 0
+    let found = sj#SearchSkip(pattern, skip, 'cW', line('.'))
+  endif
+
+  if found > 0
+    let open_paren_col = col('.')
+    normal! %
+    let close_paren_col = col('.')
+
+    if sj#ColBetween(start_col, open_paren_col, close_paren_col)
+      return ['call', open_paren_col + 1, close_paren_col - 1, 'with_round_braces']
+    endif
+  endif
+
+  return ['', -1, -1, 'none']
 endfunction
 
 function! sj#argparser#ruby#MarkOptionArg(type) dict

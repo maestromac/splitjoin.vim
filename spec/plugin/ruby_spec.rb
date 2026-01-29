@@ -1944,4 +1944,63 @@ describe "ruby" do
       EOF
     end
   end
+
+  describe "call shorthand" do
+    specify "splitting" do
+      vim.command('let g:splitjoin_ruby_curly_braces = 0')
+      vim.command('let g:splitjoin_ruby_hanging_args = 0')
+
+      set_file_contents <<~EOF
+        SomeClass.(arg1, arg2, arg3)
+      EOF
+
+      vim.search 'arg1'
+      split
+
+      assert_file_contents <<~EOF
+        SomeClass.(
+          arg1,
+          arg2,
+          arg3
+        )
+      EOF
+    end
+
+    specify "splitting with options" do
+      vim.command('let g:splitjoin_ruby_curly_braces = 0')
+      vim.command('let g:splitjoin_ruby_hanging_args = 0')
+
+      set_file_contents <<~EOF
+        my_proc.(arg1, key: value, other: thing)
+      EOF
+
+      vim.search 'key'
+      split
+
+      assert_file_contents <<~EOF
+        my_proc.(
+          arg1,
+          key: value,
+          other: thing
+        )
+      EOF
+    end
+
+    specify "joining" do
+      set_file_contents <<~EOF
+        SomeClass.(
+          arg1,
+          arg2,
+          arg3
+        )
+      EOF
+
+      vim.search 'arg1'
+      join
+
+      assert_file_contents <<~EOF
+        SomeClass.(arg1, arg2, arg3)
+      EOF
+    end
+  end
 end
